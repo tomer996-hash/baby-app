@@ -6,6 +6,7 @@
   const API = CFG.API_URL;
   const POLL = Math.max(3, Number(CFG.POLL_SECONDS) || 5) * 1000;
   const TOKEN_KEY = 'baby_token';
+  const BABY_KEY = 'baby_cur';
   const $ = (id) => document.getElementById(id);
 
   /* ---------- אייקונים וצבעים ---------- */
@@ -41,6 +42,7 @@
   let calMonth = null;
   let pollTimer = null;
   let busy = false;
+  let baby = '';           // התינוק שמוצג עכשיו
 
   /* ---------- זמנים ---------- */
   const now = () => Date.now();
@@ -91,7 +93,7 @@
   }
 
   async function api(action, data) {
-    const body = JSON.stringify(Object.assign({ action: action, token: token }, data || {}));
+    const body = JSON.stringify(Object.assign({ action: action, token: token, baby: baby }, data || {}));
     // בלי Content-Type מיוחד, כדי שהדפדפן לא יחסום את הבקשה ל Apps Script (CORS)
     const res = await fetch(API, { method: 'POST', body: body, redirect: 'follow', cache: 'no-store' });
     if (!res.ok) throw new Error('http ' + res.status);
@@ -117,6 +119,7 @@
   }
   function errText(e) {
     return ({ time: 'השעה לא נראית נכונה', invalid: 'חסר משהו בטופס', missing: 'זה כבר נמחק', full: 'שני ההורים כבר מחוברים',
+      max: 'אי אפשר להוסיף עוד תינוקות', baby_used: 'יש תיעוד לתינוק הזה, אז אי אפשר למחוק', baby_last: 'צריך להישאר לפחות תינוק אחד',
       sleep_sleeping: g('הוא כבר ישן', 'היא כבר ישנה'), sleep_putting: 'כבר מרדימים', sleep_awake: g('הוא ער', 'היא ערה') + ' כרגע', slow: 'רגע, יותר מדי לחיצות' }[e]) || 'משהו השתבש, נסו שוב';
   }
 
@@ -124,6 +127,7 @@
     if (!out || !out.feeds) return;
     D = out;
     D.clientOffset = now() - out.now;
+    if (out.baby && out.baby !== baby) { baby = out.baby; store('set', BABY_KEY, baby); }
     setSync('');
     draw();
   }
@@ -166,6 +170,7 @@
   });
 
   function start() {
+    baby = store('get', BABY_KEY) || '';
     $('login').classList.add('hidden');
     $('app').classList.remove('hidden');
     setSync('טוען…');
@@ -295,7 +300,7 @@
     },
     more() {
       if (sub) return '<button class="back" type="button" data-back="1">חזרה לעוד</button>' + SUB[sub]();
-      return '<h2>עוד</h2><div class="more">' + [['cal', 'יומן'], ['task', 'משימות'], ['cart', 'קניות'], ['bell', 'תזכורות'], ['chart', 'סטטיסטיקה'], ['heart', 'פרופיל ' + (D.settings.Baby_Gender === 'f' ? 'התינוקת' : 'התינוק')], ['gear', 'הגדרות']]
+      return '<h2>עוד</h2><div class="more">' + [['cal', 'יומן'], ['task', 'משימות'], ['cart', 'קניות'], ['bell', 'תזכורות'], ['chart', 'סטטיסטיקה'], ['heart', (D.babies || []).length > 1 ? 'התינוקות' : 'פרופיל ' + (D.settings.Baby_Gender === 'f' ? 'התינוקת' : 'התינוק')], ['gear', 'הגדרות']]
         .map((x) => '<button type="button" data-sub="' + x[0] + '">' + av(x[0]) + esc(x[1]) + '</button>').join('') + '</div>';
     }
   };
@@ -325,11 +330,11 @@
     if (ymd === tom) return 'מחר';
     return ymd.slice(8, 10) + '.' + ymd.slice(5, 7);
   }
-  function ageText(birth) {
+  function ageText(birth, gender) {
     const b = new Date(birth + 'T00:00:00');
     const days = Math.floor((now() - b.getTime()) / 86400000);
     if (days < 0 || isNaN(days)) return '';
-    const word = D.settings.Baby_Gender === 'f' ? 'בת' : 'בן';
+    const word = (gender || D.settings.Baby_Gender) === 'f' ? 'בת' : 'בן';
     if (days < 14) return word + ' ' + days + ' ימים';
     if (days < 120) return word + ' ' + Math.floor(days / 7) + ' שבועות';
     const months = Math.floor(days / 30.44);
@@ -384,9 +389,15 @@
     heart() {
       const s = D.settings;
       const ws = D.weights.slice().sort((a, b) => String(b.Date).localeCompare(String(a.Date)));
-      return '<h2>פרופיל</h2><div class="f"><label>שם<input id="pName" maxlength="30" value="' + esc(s.Baby_Name) + '"></label>' +
+      const list = D.babies || [];
+      return '<h2>התינוקות</h2><div class="list blist">' + list.map((b) => '<button type="button" class="row' + (b.id === D.baby ? ' on' : '') + '" data-baby="' + esc(b.id) + '">' +
+          '<span class="av c-heart">' + (b.gender === 'f' ? '👧' : '👦') + '</span><div><b>' + esc(b.name) + '</b><small>' + esc(b.birth ? ageText(b.birth, b.gender) : 'בלי תאריך לידה') + '</small></div>' + (b.id === D.baby ? '<span class="tag">מוצג</span>' : '') + '</button>').join('') + '</div>' +
+        (list.length < (D.maxBabies || 6) ? '<p><button class="ghost" type="button" data-form="baby">➕ הוספת תינוק</button></p>' : '') +
+        '<h3>הפרטים של ' + esc(s.Baby_Name) + '</h3><div class="f"><label>שם<input id="pName" maxlength="30" value="' + esc(s.Baby_Name) + '"></label>' +
         '<label>בן או בת<select id="pGender"><option value="m"' + (s.Baby_Gender !== 'f' ? ' selected' : '') + '>בן</option><option value="f"' + (s.Baby_Gender === 'f' ? ' selected' : '') + '>בת</option></select></label>' +
-        '<label>תאריך לידה<input id="pBirth" type="date" value="' + esc(s.Birth_Date) + '"></label><button class="go" type="button" data-save-profile="1">שמירה</button></div>' +
+        '<label>תאריך לידה<input id="pBirth" type="date" value="' + esc(s.Birth_Date) + '"></label><button class="go" type="button" data-save-profile="1">שמירה</button>' +
+        (list.length > 1 ? '<button class="ghost" type="button" data-del-baby="' + esc(D.baby) + '">מחיקת ' + esc(s.Baby_Name) + ' (רק אם אין תיעוד)</button>' : '') + '</div>' +
+        '<p class="note">משימות, קניות, תזכורות, אירועים ושאיבות משותפים לכל המשפחה. האכלות, חיתולים, שינה ומשקל נשמרים לכל תינוק בנפרד.</p>' +
         '<h3>משקל</h3>' + rows(ws.map((w) => ({ k: 'heart', a: w.Kg + ' ק״ג', b: w.Note, t: dateText(w.Date), type: 'weight', id: w.ID })), 'עוד לא נרשם משקל') +
         '<p><button class="ghost" type="button" data-form="weight">הוספת משקל</button></p>';
     },
@@ -440,6 +451,8 @@
       '<div class="two"><label>תאריך<input id="rDate" type="date" value="' + dayKey(now()) + '"></label><label>שעה<input id="rTime" type="time" value="09:00"></label></div><button class="go" type="button" data-save="bell">שמירה</button></div>',
     event: () => '<h2>אירוע ביומן</h2><div class="f"><label>מה<input id="eX" maxlength="100" placeholder="למשל טיפת חלב"></label><div class="two"><label>תאריך<input id="eDate" type="date" value="' + dayKey(now()) + '"></label><label>שעה<input id="eTime" type="time"></label></div>' +
       '<label>הערה<input id="eNote" maxlength="200"></label><button class="go" type="button" data-save="event">שמירה</button></div>',
+    baby: () => '<h2>תינוק חדש</h2><div class="f"><label>שם<input id="nN" maxlength="30"></label><div class="chips" id="ng"><button type="button" data-v="m" class="on">בן</button><button type="button" data-v="f">בת</button></div>' +
+      '<label>תאריך לידה (לא חובה)<input id="nB" type="date" max="' + dayKey(now()) + '"></label><button class="go" type="button" data-save="baby">הוספה</button></div>',
     weight: () => '<h2>משקל</h2><div class="f"><label>ק״ג<input id="wKg" inputmode="decimal" placeholder="4.25"></label><label>תאריך<input id="wDate" type="date" value="' + dayKey(now()) + '"></label><label>הערה<input id="wNote" maxlength="80" placeholder="למשל בטיפת חלב"></label><button class="go" type="button" data-save="weight">שמירה</button></div>'
   };
   function openForm(k) { pan.innerHTML = '<div class="grab"></div>' + FORMS[k](); sheet.classList.add('open'); const first = pan.querySelector('input:not([type=time]):not([type=date]),button'); if (first) first.focus(); }
@@ -473,6 +486,15 @@
     if (!s) return;
     const k = s.dataset.save;
     let req = null, go = null;
+    if (k === 'baby') {
+      if (!val('nN')) return toast('מה השם?');
+      s.disabled = true;
+      const out = await act('baby', { op: 'add', data: { name: val('nN'), gender: on('ng'), birth: val('nB') } }, 'נוסף ✓');
+      s.disabled = false;
+      if (!out) return;
+      closeForm(); tab = 'home'; sub = null; draw(); window.scrollTo(0, 0);
+      return;
+    }
     if (k === 'feed') {
       const kind = on('fk');
       const t = timeFromInput(val('fWhen'));
@@ -522,6 +544,17 @@
   $('scr').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.baby) {
+      if (b.dataset.baby === D.baby) return;
+      baby = b.dataset.baby; store('set', BABY_KEY, baby);
+      setSync('טוען…'); await load(); return;
+    }
+    if (b.dataset.delBaby) {
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'בטוח? לחיצה נוספת מוחקת'; return; }
+      const out = await act('baby', { op: 'del', id: b.dataset.delBaby }, 'נמחק');
+      if (out) { baby = D.baby; store('set', BABY_KEY, baby); }
+      return;
+    }
     if (b.dataset.sub) { sub = b.dataset.sub; calMonth = null; draw(); return; }
     if (b.dataset.back) { sub = null; draw(); return; }
     if (b.dataset.form) { openForm(b.dataset.form); return; }
@@ -563,11 +596,18 @@
   });
 
   /* ---------- ציור ---------- */
+  /** בחירת תינוק בראש המסך, רק כשיש יותר מאחד */
+  function babySwitch() {
+    const list = D.babies || [];
+    if (list.length < 2 || (tab === 'more' && (sub === 'gear' || sub === 'task' || sub === 'cart' || sub === 'bell' || sub === 'cal'))) return '';
+    return '<div class="bsw" role="tablist" aria-label="בחירת תינוק">' + list.map((b) => '<button type="button" role="tab" data-baby="' + esc(b.id) + '" aria-selected="' + (b.id === D.baby) + '" class="' + (b.id === D.baby ? 'on' : '') + '">' +
+      (b.gender === 'f' ? '👧 ' : '👦 ') + esc(b.name) + '</button>').join('') + '</div>';
+  }
   function draw() {
     if (!D) return;
     $('title').textContent = 'מעקב ' + D.settings.Baby_Name;
     drawNav();
-    $('scr').innerHTML = V[tab]();
+    $('scr').innerHTML = babySwitch() + V[tab]();
     applyBars();
   }
 
