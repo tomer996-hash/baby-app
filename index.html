@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#3d63e3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="מעקב תינוק">
+  <link rel="stylesheet" href="style.css">
+  <title>מעקב תינוק</title>
+</head>
+<body>
+  <section id="login" class="login hidden">
+    <div class="login-card">
+      <div class="login-icon">👶</div>
+      <h1>מעקב תינוק</h1>
+      <p>כדי להיכנס צריך את הקישור האישי מהבוט.<br>בטלגרם לוחצים על <b>📱 האפליקציה</b>, או שולחים לבוט את המילה <b>קישור</b>.</p>
+      <p class="muted">או מדביקים אותו כאן:</p>
+      <input id="loginInput" type="text" inputmode="url" autocomplete="off" placeholder="הקישור מהבוט">
+      <button id="loginBtn" class="go" type="button">כניסה</button>
+    </div>
+  </section>
+
+  <div id="app" class="app hidden">
+    <header class="bar"><b id="title">מעקב תינוק</b><span id="sync" class="sync" aria-live="polite"></span></header>
+    <main class="scr" id="scr"></main>
+    <button class="fab" id="fab" type="button" aria-label="הוספה"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <nav class="nav" id="nav"></nav>
+    <div class="sheet" id="sheet"><div class="pan" id="pan" role="dialog" aria-modal="true"></div></div>
+    <div class="toast hidden" id="toast" role="status"></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
